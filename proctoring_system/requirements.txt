@@ -1,0 +1,11 @@
+# AI-Based Online Exam Proctoring System
+# macOS Compatible Requirements
+
+flask>=2.3.0
+opencv-python>=4.8.0
+numpy>=1.24.0
+sounddevice>=0.4.6
+
+# Optional: for enhanced detection
+# dlib>=19.24.0    # install separately if needed: pip install dlib
+# mediapipe>=0.10  # Google's lightweight alternative to dlib

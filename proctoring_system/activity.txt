@@ -1,0 +1,4 @@
+[2026-05-03 15:38:00] [HIGH]  NO_FACE — Face not detected
+[2026-05-03 15:38:03] [HIGH]  NO_FACE — Face not detected
+[2026-05-03 15:38:22] [MEDIUM]  LOOKING_AWAY — Student looking away
+[2026-05-03 15:38:52] [HIGH]  NO_FACE — Face not detected

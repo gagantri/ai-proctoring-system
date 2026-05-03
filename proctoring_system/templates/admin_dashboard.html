@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ProctorAI — Admin Control Center</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #050810;
+    --surface: #0c1120;
+    --surface2: #111827;
+    --border: rgba(80,160,255,0.12);
+    --accent: #3b82f6;
+    --accent2: #06ffa5;
+    --danger: #ff3b5c;
+    --warn: #f59e0b;
+    --safe: #10b981;
+    --text: #e8edf8;
+    --muted: #5a6a8a;
+  }
+  *,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    background-image:
+      linear-gradient(rgba(59,130,246,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(59,130,246,0.025) 1px, transparent 1px);
+    background-size: 50px 50px;
+  }
+
+  nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 32px;
+    background: rgba(12,17,32,0.95);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(20px);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .nav-left { display: flex; align-items: center; gap: 20px; }
+  .nav-logo { font-size: 20px; font-weight: 800; }
+  .nav-logo span { color: var(--accent); }
+  .nav-badge {
+    background: rgba(255,59,92,0.1);
+    border: 1px solid rgba(255,59,92,0.25);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--danger);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .nav-right { display: flex; align-items: center; gap: 12px; }
+  .admin-badge {
+    padding: 7px 14px;
+    background: rgba(59,130,246,0.1);
+    border: 1px solid rgba(59,130,246,0.2);
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
+  }
+  .btn-logout {
+    padding: 7px 14px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.2s;
+  }
+  .btn-logout:hover { color: var(--text); border-color: rgba(255,255,255,0.2); }
+
+  .main { max-width: 1300px; margin: 0 auto; padding: 32px 24px; }
+
+  /* ── Stats Row ── */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.2s;
+  }
+  .stat-card::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .stat-card.blue::after { background: var(--accent); }
+  .stat-card.green::after { background: var(--safe); }
+  .stat-card.red::after { background: var(--danger); }
+  .stat-card.yellow::after { background: var(--warn); }
+  .stat-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 30px rgba(0,0,0,0.3);
+  }
+  .stat-icon { font-size: 28px; margin-bottom: 12px; }
+  .stat-value {
+    font-size: 36px;
+    font-weight: 800;
+    font-family: 'Space Mono', monospace;
+    color: #fff;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+  .stat-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* ── Grid Layout ── */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+  .grid-3 { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  .panel-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .panel-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .panel-badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: rgba(59,130,246,0.1);
+    color: var(--accent);
+  }
+  .panel-body { padding: 16px 20px; }
+
+  /* ── Violations Table ── */
+  .violations-table { width: 100%; border-collapse: collapse; }
+  .violations-table th {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .violations-table td {
+    padding: 12px 12px;
+    font-size: 13px;
+    border-bottom: 1px solid rgba(80,160,255,0.05);
+    font-family: 'Space Mono', monospace;
+  }
+  .violations-table tr:hover td { background: rgba(59,130,246,0.03); }
+  .sev-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .sev-badge.HIGH { background: rgba(255,59,92,0.15); color: var(--danger); }
+  .sev-badge.MEDIUM { background: rgba(245,158,11,0.15); color: var(--warn); }
+  .sev-badge.LOW { background: rgba(16,185,129,0.15); color: var(--safe); }
+
+  /* ── Activity Log ── */
+  .activity-log {
+    height: 300px;
+    overflow-y: auto;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    line-height: 1.7;
+    color: var(--muted);
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  .activity-log .log-line { padding: 2px 0; }
+  .activity-log .log-line:hover { color: var(--text); }
+
+  /* ── Risk Gauge ── */
+  .risk-gauge {
+    text-align: center;
+    padding: 20px 0;
+  }
+  .gauge-circle {
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    font-size: 28px;
+    font-weight: 800;
+    font-family: 'Space Mono', monospace;
+    position: relative;
+    margin-bottom: 12px;
+  }
+  .gauge-circle::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 3px solid var(--border);
+  }
+  .gauge-label { font-size: 12px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; }
+
+  /* ── Live Feed Grid ── */
+  .live-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+  .live-feed {
+    background: #000;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    aspect-ratio: 4/3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .live-feed-label {
+    position: absolute;
+    bottom: 6px;
+    left: 8px;
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    color: var(--accent2);
+    background: rgba(0,0,0,0.7);
+    padding: 2px 6px;
+    border-radius: 3px;
+  }
+  .live-feed-status {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--safe);
+    animation: blink 2s ease-in-out infinite;
+  }
+  @keyframes blink { 0%,100%{opacity:1;} 50%{opacity:0.3;} }
+  .feed-placeholder {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: rgba(80,160,255,0.3);
+    text-align: center;
+  }
+
+  /* ── Refresh Button ── */
+  .btn-refresh {
+    padding: 6px 14px;
+    background: rgba(59,130,246,0.1);
+    border: 1px solid rgba(59,130,246,0.2);
+    border-radius: 6px;
+    color: var(--accent);
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-refresh:hover { background: rgba(59,130,246,0.2); }
+
+  .mt-20 { margin-top: 20px; }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-left">
+    <div class="nav-logo">Proctor<span>AI</span></div>
+    <div class="nav-badge">● Admin Console</div>
+  </div>
+  <div class="nav-right">
+    <div class="admin-badge">🛡 {{ user.user_name }}</div>
+    <a href="/logout" class="btn-logout">// logout</a>
+  </div>
+</nav>
+
+<div class="main">
+
+  <!-- Stats Row -->
+  <div class="stats-row">
+    <div class="stat-card blue">
+      <div class="stat-icon">👥</div>
+      <div class="stat-value" id="statStudents">—</div>
+      <div class="stat-label">Total Students</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-icon">📝</div>
+      <div class="stat-value" id="statActive">—</div>
+      <div class="stat-label">Active Sessions</div>
+    </div>
+    <div class="stat-card yellow">
+      <div class="stat-icon">⚠️</div>
+      <div class="stat-value" id="statTotal">—</div>
+      <div class="stat-label">Total Violations</div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-icon">🚨</div>
+      <div class="stat-value" id="statHigh">—</div>
+      <div class="stat-label">High Severity</div>
+    </div>
+  </div>
+
+  <!-- Violations Table -->
+  <div class="panel" style="margin-bottom:20px;">
+    <div class="panel-header">
+      <div class="panel-title">// Violation Feed</div>
+      <button class="btn-refresh" onclick="loadViolations()">↻ Refresh</button>
+    </div>
+    <div style="overflow-x:auto;">
+      <table class="violations-table">
+        <thead>
+          <tr>
+            <th>Student</th>
+            <th>Violation Type</th>
+            <th>Severity</th>
+            <th>Timestamp</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody id="violationsBody">
+          <tr><td colspan="5" style="color:var(--muted);text-align:center;padding:24px;">Loading violations...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Bottom Row -->
+  <div class="grid-3">
+    <!-- Activity Log -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">// activity.txt — Live Log</div>
+        <button class="btn-refresh" onclick="loadActivityLog()">↻ Refresh</button>
+      </div>
+      <div class="panel-body">
+        <div class="activity-log" id="activityLog">Loading...</div>
+      </div>
+    </div>
+
+    <!-- Risk Panel -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">// System Status</div>
+      </div>
+      <div class="panel-body">
+        <div class="risk-gauge">
+          <div class="gauge-circle" id="riskGauge" style="color: #06ffa5; border-color: rgba(6,255,165,0.2);">
+            <span id="riskScore">0%</span>
+            <div style="font-size:11px; color:var(--muted); font-family:monospace; font-weight:400;">RISK</div>
+          </div>
+          <div class="gauge-label">System Integrity</div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:8px; margin-top:16px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px;">
+            <span style="color:var(--muted); font-family:monospace;">Face Detection</span>
+            <span style="color:var(--safe); font-weight:700;">ACTIVE</span>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px;">
+            <span style="color:var(--muted); font-family:monospace;">Eye Tracking</span>
+            <span style="color:var(--safe); font-weight:700;">ACTIVE</span>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px;">
+            <span style="color:var(--muted); font-family:monospace;">Audio Monitor</span>
+            <span style="color:var(--safe); font-weight:700;">ACTIVE</span>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px;">
+            <span style="color:var(--muted); font-family:monospace;">Object Detection</span>
+            <span style="color:var(--safe); font-weight:700;">ACTIVE</span>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px;">
+            <span style="color:var(--muted); font-family:monospace;">Tab Monitor</span>
+            <span style="color:var(--safe); font-weight:700;">ACTIVE</span>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px;">
+            <span style="color:var(--muted); font-family:monospace;">Head Pose</span>
+            <span style="color:var(--safe); font-weight:700;">ACTIVE</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+async function loadStats() {
+  const res = await fetch('/api/stats');
+  const d = await res.json();
+  document.getElementById('statStudents').textContent = d.students;
+  document.getElementById('statActive').textContent = d.active_sessions;
+  document.getElementById('statTotal').textContent = d.total_violations;
+  document.getElementById('statHigh').textContent = d.high_severity;
+  const risk = d.total_violations > 0
+    ? Math.min(100, Math.round((d.high_severity / d.total_violations) * 100))
+    : 0;
+  document.getElementById('riskScore').textContent = risk + '%';
+  const gauge = document.getElementById('riskGauge');
+  if (risk > 60) gauge.style.color = '#ff3b5c';
+  else if (risk > 30) gauge.style.color = '#f59e0b';
+  else gauge.style.color = '#06ffa5';
+}
+
+async function loadViolations() {
+  const res = await fetch('/api/violations');
+  const violations = await res.json();
+  const tbody = document.getElementById('violationsBody');
+  if (!violations.length) {
+    tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);text-align:center;padding:24px;">No violations recorded</td></tr>';
+    return;
+  }
+  tbody.innerHTML = violations.map(v => `
+    <tr>
+      <td>${v.student_name}</td>
+      <td>${v.type.replace(/_/g, ' ')}</td>
+      <td><span class="sev-badge ${v.severity}">${v.severity}</span></td>
+      <td>${new Date(v.timestamp).toLocaleString()}</td>
+      <td style="color:var(--muted)">${v.details || '—'}</td>
+    </tr>
+  `).join('');
+}
+
+async function loadActivityLog() {
+  try {
+    const res = await fetch('/api/activity_log');
+    const data = await res.json();
+    const log = document.getElementById('activityLog');
+    if (data.log.length === 0) {
+      log.innerHTML = '<div class="log-line" style="color:var(--muted);">No activity recorded yet.</div>';
+      return;
+    }
+    log.innerHTML = data.log.reverse().map(l => `<div class="log-line">${l.trim()}</div>`).join('');
+  } catch(e) {
+    document.getElementById('activityLog').innerHTML = '<div style="color:var(--muted);">activity.txt not found</div>';
+  }
+}
+
+// Init
+loadStats();
+loadViolations();
+loadActivityLog();
+
+// Auto-refresh
+setInterval(() => {
+  loadStats();
+  loadViolations();
+  loadActivityLog();
+}, 10000);
+</script>
+</body>
+</html>

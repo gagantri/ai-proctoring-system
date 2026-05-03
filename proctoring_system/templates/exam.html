@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ProctorAI — Exam in Progress</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #050810;
+    --surface: #0c1120;
+    --border: rgba(80,160,255,0.12);
+    --accent: #3b82f6;
+    --accent2: #06ffa5;
+    --danger: #ff3b5c;
+    --warn: #f59e0b;
+    --safe: #10b981;
+    --text: #e8edf8;
+    --muted: #5a6a8a;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Top Bar ── */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 24px;
+    background: rgba(12,17,32,0.95);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(20px);
+    position: sticky;
+    top: 0;
+    z-index: 200;
+  }
+  .exam-info { display: flex; align-items: center; gap: 16px; }
+  .recording-dot {
+    width: 10px; height: 10px;
+    background: var(--danger);
+    border-radius: 50%;
+    animation: blink 1s ease-in-out infinite;
+  }
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.2; }
+  }
+  .exam-title-text { font-size: 15px; font-weight: 700; }
+  .timer-display {
+    font-family: 'Space Mono', monospace;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--accent2);
+    letter-spacing: 2px;
+  }
+  .timer-display.warning { color: var(--warn); }
+  .timer-display.danger { color: var(--danger); animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.6; } }
+  .topbar-right { display: flex; align-items: center; gap: 12px; }
+  .status-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+  .status-pill.safe {
+    background: rgba(16,185,129,0.1);
+    border: 1px solid rgba(16,185,129,0.3);
+    color: var(--safe);
+  }
+  .status-pill.warn {
+    background: rgba(245,158,11,0.1);
+    border: 1px solid rgba(245,158,11,0.3);
+    color: var(--warn);
+  }
+  .status-pill.alert {
+    background: rgba(255,59,92,0.1);
+    border: 1px solid rgba(255,59,92,0.3);
+    color: var(--danger);
+  }
+
+  /* ── Main Layout ── */
+  .exam-layout {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+    height: calc(100vh - 57px);
+  }
+
+  /* ── Webcam Panel ── */
+  .cam-panel {
+    width: 280px;
+    flex-shrink: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+  }
+  .panel-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .cam-container {
+    position: relative;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #000;
+    aspect-ratio: 4/3;
+  }
+  #webcam {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1);
+  }
+  .cam-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  /* Corner brackets */
+  .cam-overlay::before, .cam-overlay::after {
+    content: '';
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    border-color: var(--accent2);
+    border-style: solid;
+  }
+  .cam-overlay::before {
+    top: 8px; left: 8px;
+    border-width: 2px 0 0 2px;
+  }
+  .cam-overlay::after {
+    bottom: 8px; right: 8px;
+    border-width: 0 2px 2px 0;
+  }
+  .cam-status {
+    position: absolute;
+    bottom: 8px;
+    left: 8px;
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    color: var(--accent2);
+    background: rgba(0,0,0,0.7);
+    padding: 3px 7px;
+    border-radius: 4px;
+  }
+
+  /* ── Detection Status ── */
+  .detection-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .detection-item {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    text-align: center;
+  }
+  .detection-icon { font-size: 18px; margin-bottom: 4px; }
+  .detection-name {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .detection-value {
+    font-size: 12px;
+    font-weight: 700;
+    margin-top: 2px;
+  }
+  .detection-value.ok { color: var(--safe); }
+  .detection-value.bad { color: var(--danger); }
+  .detection-value.warn { color: var(--warn); }
+
+  /* ── Violation Log ── */
+  .violation-log {
+    flex: 1;
+    overflow-y: auto;
+  }
+  .log-entry {
+    padding: 8px 10px;
+    border-left: 2px solid transparent;
+    border-radius: 0 6px 6px 0;
+    margin-bottom: 4px;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    background: rgba(255,255,255,0.02);
+    animation: logIn 0.3s ease;
+  }
+  @keyframes logIn {
+    from { opacity: 0; transform: translateX(-8px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  .log-entry.HIGH { border-color: var(--danger); color: #ff8a9b; background: rgba(255,59,92,0.05); }
+  .log-entry.MEDIUM { border-color: var(--warn); color: #fcd34d; background: rgba(245,158,11,0.05); }
+  .log-entry.LOW { border-color: var(--safe); color: #6ee7b7; background: rgba(16,185,129,0.05); }
+
+  /* ── Exam Content ── */
+  .exam-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 32px;
+  }
+
+  .question-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    margin-bottom: 20px;
+    position: relative;
+    transition: all 0.2s;
+  }
+  .question-card:hover { border-color: rgba(59,130,246,0.25); }
+
+  .q-number {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+  }
+  .q-text { font-size: 17px; font-weight: 600; line-height: 1.6; margin-bottom: 20px; color: #fff; }
+  .q-options { display: flex; flex-direction: column; gap: 10px; }
+  .q-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 18px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 14px;
+  }
+  .q-option:hover {
+    border-color: var(--accent);
+    background: rgba(59,130,246,0.06);
+    transform: translateX(4px);
+  }
+  .q-option input[type="radio"] { display: none; }
+  .q-option.selected {
+    border-color: var(--accent);
+    background: rgba(59,130,246,0.1);
+  }
+  .q-option-dot {
+    width: 18px;
+    height: 18px;
+    border: 2px solid var(--border);
+    border-radius: 50%;
+    flex-shrink: 0;
+    transition: all 0.2s;
+    position: relative;
+  }
+  .q-option.selected .q-option-dot {
+    border-color: var(--accent);
+    background: var(--accent);
+  }
+  .q-option.selected .q-option-dot::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 6px;
+    height: 6px;
+    background: #fff;
+    border-radius: 50%;
+  }
+
+  .submit-section {
+    padding-top: 20px;
+    padding-bottom: 40px;
+    text-align: center;
+  }
+  .btn-submit {
+    padding: 16px 48px;
+    background: linear-gradient(135deg, var(--safe), #059669);
+    border: none;
+    border-radius: 12px;
+    color: #fff;
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 16px;
+    cursor: pointer;
+    transition: all 0.3s;
+    letter-spacing: 0.5px;
+  }
+  .btn-submit:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 30px rgba(16,185,129,0.35);
+  }
+
+  /* ── Alert System ── */
+  .alert-container {
+    position: fixed;
+    top: 70px;
+    right: 20px;
+    z-index: 300;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-width: 320px;
+  }
+  .alert-toast {
+    padding: 14px 18px;
+    border-radius: 12px;
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    animation: toastIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+    cursor: pointer;
+  }
+  @keyframes toastIn {
+    from { opacity: 0; transform: translateX(30px) scale(0.95); }
+    to { opacity: 1; transform: translateX(0) scale(1); }
+  }
+  .alert-toast.fadeOut {
+    animation: toastOut 0.3s ease forwards;
+  }
+  @keyframes toastOut {
+    to { opacity: 0; transform: translateX(30px); }
+  }
+  .alert-toast.HIGH {
+    background: #1a0810;
+    border: 1px solid rgba(255,59,92,0.4);
+    color: #ff8a9b;
+  }
+  .alert-toast.MEDIUM {
+    background: #1a1208;
+    border: 1px solid rgba(245,158,11,0.4);
+    color: #fcd34d;
+  }
+  .alert-toast.LOW {
+    background: #081a10;
+    border: 1px solid rgba(16,185,129,0.3);
+    color: #6ee7b7;
+  }
+  .alert-toast-icon { font-size: 16px; flex-shrink: 0; }
+  .alert-toast-title { font-weight: 700; font-size: 11px; letter-spacing: 1px; }
+  .alert-toast-msg { font-size: 11px; opacity: 0.8; margin-top: 2px; }
+
+  /* ── Tab Switch Warning ── */
+  .tabswitch-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(255,59,92,0.12);
+    backdrop-filter: blur(4px);
+    z-index: 500;
+    align-items: center;
+    justify-content: center;
+  }
+  .tabswitch-overlay.show { display: flex; }
+  .tabswitch-card {
+    background: #1a0810;
+    border: 2px solid var(--danger);
+    border-radius: 20px;
+    padding: 40px;
+    text-align: center;
+    box-shadow: 0 0 60px rgba(255,59,92,0.3);
+    animation: shake 0.5s ease;
+  }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    20% { transform: translateX(-10px); }
+    40% { transform: translateX(10px); }
+    60% { transform: translateX(-6px); }
+    80% { transform: translateX(6px); }
+  }
+  .tabswitch-icon { font-size: 48px; margin-bottom: 16px; }
+  .tabswitch-title { font-size: 22px; font-weight: 800; color: var(--danger); margin-bottom: 8px; }
+  .tabswitch-sub { font-family: 'Space Mono', monospace; font-size: 12px; color: var(--muted); margin-bottom: 24px; }
+  .btn-dismiss {
+    padding: 12px 32px;
+    background: var(--danger);
+    border: none;
+    border-radius: 10px;
+    color: #fff;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-dismiss:hover { opacity: 0.9; }
+
+  /* Score card */
+  .score-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(5,8,16,0.9);
+    backdrop-filter: blur(20px);
+    z-index: 500;
+    align-items: center;
+    justify-content: center;
+  }
+  .score-overlay.show { display: flex; }
+  .score-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 48px;
+    text-align: center;
+    max-width: 440px;
+    width: 90%;
+    box-shadow: 0 0 80px rgba(59,130,246,0.2);
+    animation: modalIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes modalIn {
+    from { opacity: 0; transform: scale(0.85); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .score-icon { font-size: 64px; margin-bottom: 20px; }
+  .score-title { font-size: 28px; font-weight: 800; margin-bottom: 8px; color: #fff; }
+  .score-sub { font-family: 'Space Mono', monospace; font-size: 13px; color: var(--muted); margin-bottom: 32px; }
+  .score-number {
+    font-size: 72px;
+    font-weight: 800;
+    font-family: 'Space Mono', monospace;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 8px;
+  }
+  .score-label { font-size: 13px; color: var(--muted); margin-bottom: 32px; }
+  .btn-done {
+    padding: 14px 40px;
+    background: linear-gradient(135deg, var(--accent), #6366f1);
+    border: none;
+    border-radius: 12px;
+    color: #fff;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-done:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(59,130,246,0.3); }
+
+  canvas { display: none; }
+</style>
+</head>
+<body>
+
+<!-- Top Bar -->
+<div class="topbar">
+  <div class="exam-info">
+    <div class="recording-dot"></div>
+    <div class="exam-title-text">{{ exam[1] }}</div>
+  </div>
+  <div class="timer-display" id="timer">{{ exam[2] }}:00</div>
+  <div class="topbar-right">
+    <div class="status-pill safe" id="statusPill">
+      <span>●</span> <span id="statusText">MONITORING</span>
+    </div>
+  </div>
+</div>
+
+<!-- Alert Container -->
+<div class="alert-container" id="alertContainer"></div>
+
+<!-- Tab Switch Warning -->
+<div class="tabswitch-overlay" id="tabSwitchOverlay">
+  <div class="tabswitch-card">
+    <div class="tabswitch-icon">🚨</div>
+    <div class="tabswitch-title">TAB SWITCH DETECTED</div>
+    <div class="tabswitch-sub">This violation has been recorded and reported.<br/>Return immediately to the exam.</div>
+    <button class="btn-dismiss" onclick="dismissTabSwitch()">I Understand — Return to Exam</button>
+  </div>
+</div>
+
+<!-- Score Card -->
+<div class="score-overlay" id="scoreOverlay">
+  <div class="score-card">
+    <div class="score-icon">🎓</div>
+    <div class="score-title">Exam Submitted!</div>
+    <div class="score-sub">// results calculated</div>
+    <div class="score-number" id="scoreNum">0%</div>
+    <div class="score-label">Your Score</div>
+    <button class="btn-done" onclick="window.location.href='/dashboard'">Return to Dashboard →</button>
+  </div>
+</div>
+
+<!-- Main Layout -->
+<div class="exam-layout">
+
+  <!-- Webcam Panel -->
+  <div class="cam-panel">
+    <div class="panel-label">// Live Monitor</div>
+    <div class="cam-container">
+      <video id="webcam" autoplay muted playsinline></video>
+      <canvas id="canvas"></canvas>
+      <div class="cam-overlay"></div>
+      <div class="cam-status" id="camStatus">● LIVE</div>
+    </div>
+
+    <div>
+      <div class="panel-label">// Detection Status</div>
+      <div class="detection-grid">
+        <div class="detection-item">
+          <div class="detection-icon">👤</div>
+          <div class="detection-name">Face</div>
+          <div class="detection-value ok" id="det-face">OK</div>
+        </div>
+        <div class="detection-item">
+          <div class="detection-icon">👁</div>
+          <div class="detection-name">Gaze</div>
+          <div class="detection-value ok" id="det-gaze">OK</div>
+        </div>
+        <div class="detection-item">
+          <div class="detection-icon">👄</div>
+          <div class="detection-name">Mouth</div>
+          <div class="detection-value ok" id="det-mouth">OK</div>
+        </div>
+        <div class="detection-item">
+          <div class="detection-icon">📱</div>
+          <div class="detection-name">Objects</div>
+          <div class="detection-value ok" id="det-obj">OK</div>
+        </div>
+        <div class="detection-item">
+          <div class="detection-icon">🔊</div>
+          <div class="detection-name">Audio</div>
+          <div class="detection-value ok" id="det-audio">OK</div>
+        </div>
+        <div class="detection-item">
+          <div class="detection-icon">🎯</div>
+          <div class="detection-name">Head</div>
+          <div class="detection-value ok" id="det-head">OK</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="flex:1;">
+      <div class="panel-label">// Violation Log</div>
+      <div class="violation-log" id="violationLog"></div>
+    </div>
+  </div>
+
+  <!-- Exam Content -->
+  <div class="exam-content">
+    <div id="questionsContainer"></div>
+    <div class="submit-section">
+      <button class="btn-submit" onclick="submitExam()">Submit Exam →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const EXAM_ID = {{ exam[0] }};
+const DURATION_MINS = {{ exam[2] }};
+let secondsLeft = DURATION_MINS * 60;
+let timerInterval;
+let frameInterval;
+let tabSwitchCount = 0;
+let violations = [];
+let answers = {};
+let analyzeRunning = false;
+
+// ── Questions ──────────────────────────────────────────────────────
+const QUESTIONS = [
+  {
+    id: 1,
+    text: "Which data structure operates on a LIFO (Last In First Out) principle?",
+    options: ["Queue", "Stack", "Linked List", "Tree"]
+  },
+  {
+    id: 2,
+    text: "What is the time complexity of binary search on a sorted array of n elements?",
+    options: ["O(n)", "O(n²)", "O(log n)", "O(n log n)"]
+  },
+  {
+    id: 3,
+    text: "Which of the following is NOT a sorting algorithm?",
+    options: ["Merge Sort", "Quick Sort", "Binary Search", "Bubble Sort"]
+  },
+  {
+    id: 4,
+    text: "In object-oriented programming, what is encapsulation?",
+    options: [
+      "Inheriting properties from parent class",
+      "Bundling data and methods that operate on the data within one unit",
+      "Overriding methods in child classes",
+      "Creating multiple instances of a class"
+    ]
+  },
+  {
+    id: 5,
+    text: "What does SQL stand for?",
+    options: [
+      "Structured Query Language",
+      "Simple Question Language",
+      "System Query Logic",
+      "Sequential Query Language"
+    ]
+  }
+];
+
+const ANSWERS = { 1: 1, 2: 2, 3: 2, 4: 1, 5: 0 };
+
+function renderQuestions() {
+  const container = document.getElementById('questionsContainer');
+  container.innerHTML = QUESTIONS.map((q, i) => `
+    <div class="question-card" id="q-${q.id}">
+      <div class="q-number">Question ${i + 1} of ${QUESTIONS.length}</div>
+      <div class="q-text">${q.text}</div>
+      <div class="q-options">
+        ${q.options.map((opt, j) => `
+          <div class="q-option" onclick="selectOption(${q.id}, ${j}, this)">
+            <div class="q-option-dot"></div>
+            <span>${opt}</span>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `).join('');
+}
+
+function selectOption(qId, optIdx, el) {
+  const card = document.getElementById(`q-${qId}`);
+  card.querySelectorAll('.q-option').forEach(o => o.classList.remove('selected'));
+  el.classList.add('selected');
+  answers[qId] = optIdx;
+}
+
+// ── Timer ──────────────────────────────────────────────────────────
+function startTimer() {
+  updateTimerDisplay();
+  timerInterval = setInterval(() => {
+    secondsLeft--;
+    updateTimerDisplay();
+    if (secondsLeft <= 0) {
+      clearInterval(timerInterval);
+      submitExam(true);
+    }
+  }, 1000);
+}
+
+function updateTimerDisplay() {
+  const m = Math.floor(secondsLeft / 60).toString().padStart(2, '0');
+  const s = (secondsLeft % 60).toString().padStart(2, '0');
+  const el = document.getElementById('timer');
+  el.textContent = `${m}:${s}`;
+  if (secondsLeft < 300) el.className = 'timer-display danger';
+  else if (secondsLeft < 600) el.className = 'timer-display warning';
+  else el.className = 'timer-display';
+}
+
+// ── Webcam ─────────────────────────────────────────────────────────
+async function startWebcam() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    document.getElementById('webcam').srcObject = stream;
+    document.getElementById('camStatus').textContent = '● LIVE';
+    startFrameAnalysis();
+  } catch (e) {
+    document.getElementById('camStatus').textContent = '✗ NO CAM';
+    addViolationLog('CAMERA_ERROR', 'HIGH', 'Camera access denied');
+  }
+}
+
+// ── Frame Analysis ─────────────────────────────────────────────────
+function startFrameAnalysis() {
+  frameInterval = setInterval(analyzeFrame, 3000);
+}
+
+async function analyzeFrame() {
+  if (analyzeRunning) return;
+  analyzeRunning = true;
+  try {
+    const video = document.getElementById('webcam');
+    const canvas = document.getElementById('canvas');
+    canvas.width = 320;
+    canvas.height = 240;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, 320, 240);
+    const frameB64 = canvas.toDataURL('image/jpeg', 0.7);
+
+    const res = await fetch('/api/analyze_frame', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ frame: frameB64, exam_id: EXAM_ID })
+    });
+    const data = await res.json();
+    updateDetectionStatus(data);
+    processAlerts(data.alerts || []);
+  } catch (e) {
+    // silent fail
+  }
+  analyzeRunning = false;
+}
+
+function updateDetectionStatus(data) {
+  const faceEl = document.getElementById('det-face');
+  const gazeEl = document.getElementById('det-gaze');
+  const objEl = document.getElementById('det-obj');
+
+  if (!data.face_detected) {
+    faceEl.textContent = 'MISSING';
+    faceEl.className = 'detection-value bad';
+  } else if (data.multiple_faces) {
+    faceEl.textContent = 'MULTI';
+    faceEl.className = 'detection-value bad';
+  } else {
+    faceEl.textContent = 'OK';
+    faceEl.className = 'detection-value ok';
+  }
+
+  if (data.looking_away) {
+    gazeEl.textContent = 'AWAY';
+    gazeEl.className = 'detection-value warn';
+  } else {
+    gazeEl.textContent = 'OK';
+    gazeEl.className = 'detection-value ok';
+  }
+
+  if (data.phone_detected) {
+    objEl.textContent = 'PHONE!';
+    objEl.className = 'detection-value bad';
+  } else {
+    objEl.textContent = 'OK';
+    objEl.className = 'detection-value ok';
+  }
+}
+
+function processAlerts(alerts) {
+  alerts.forEach(alert => {
+    showToast(alert.severity, alert.type, alert.msg);
+    addViolationLog(alert.type, alert.severity, alert.msg);
+    logViolation(alert.type, alert.severity, alert.msg);
+    violations.push(alert);
+  });
+  updateStatusPill(alerts);
+}
+
+function updateStatusPill(alerts) {
+  const pill = document.getElementById('statusPill');
+  const txt = document.getElementById('statusText');
+  const hasHigh = alerts.some(a => a.severity === 'HIGH');
+  const hasMed = alerts.some(a => a.severity === 'MEDIUM');
+  if (hasHigh) {
+    pill.className = 'status-pill alert';
+    txt.textContent = 'VIOLATION';
+  } else if (hasMed) {
+    pill.className = 'status-pill warn';
+    txt.textContent = 'WARNING';
+  } else {
+    pill.className = 'status-pill safe';
+    txt.textContent = 'MONITORING';
+  }
+}
+
+// ── Alert Toast ────────────────────────────────────────────────────
+function showToast(severity, type, msg) {
+  const container = document.getElementById('alertContainer');
+  const icons = { HIGH: '🚨', MEDIUM: '⚠️', LOW: 'ℹ️' };
+  const toast = document.createElement('div');
+  toast.className = `alert-toast ${severity}`;
+  toast.innerHTML = `
+    <div class="alert-toast-icon">${icons[severity] || '⚠️'}</div>
+    <div>
+      <div class="alert-toast-title">${type.replace(/_/g, ' ')}</div>
+      <div class="alert-toast-msg">${msg}</div>
+    </div>
+  `;
+  toast.onclick = () => toast.remove();
+  container.appendChild(toast);
+  if (container.children.length > 4) container.firstChild.remove();
+  setTimeout(() => {
+    toast.classList.add('fadeOut');
+    setTimeout(() => toast.remove(), 300);
+  }, 5000);
+}
+
+// ── Violation Log ──────────────────────────────────────────────────
+function addViolationLog(type, severity, msg) {
+  const log = document.getElementById('violationLog');
+  const time = new Date().toLocaleTimeString();
+  const entry = document.createElement('div');
+  entry.className = `log-entry ${severity}`;
+  entry.textContent = `[${time}] ${type}: ${msg}`;
+  log.prepend(entry);
+  if (log.children.length > 20) log.lastChild.remove();
+}
+
+async function logViolation(type, severity, details) {
+  try {
+    await fetch('/api/log_violation', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type, severity, details, exam_id: EXAM_ID })
+    });
+  } catch(e) {}
+}
+
+// ── Tab Switch Detection ───────────────────────────────────────────
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    tabSwitchCount++;
+    logViolation('TAB_SWITCH', 'HIGH', `Tab switch #${tabSwitchCount}`);
+    addViolationLog('TAB_SWITCH', 'HIGH', `Tab switched away (#${tabSwitchCount})`);
+  } else {
+    if (tabSwitchCount > 0) {
+      document.getElementById('tabSwitchOverlay').classList.add('show');
+    }
+  }
+});
+
+function dismissTabSwitch() {
+  document.getElementById('tabSwitchOverlay').classList.remove('show');
+}
+
+// ── Submit ─────────────────────────────────────────────────────────
+function submitExam(autoSubmit = false) {
+  clearInterval(timerInterval);
+  clearInterval(frameInterval);
+
+  let correct = 0;
+  QUESTIONS.forEach(q => {
+    if (answers[q.id] === ANSWERS[q.id]) correct++;
+  });
+  const score = Math.round((correct / QUESTIONS.length) * 100);
+
+  document.getElementById('scoreNum').textContent = `${score}%`;
+  document.getElementById('scoreOverlay').classList.add('show');
+}
+
+// ── Init ───────────────────────────────────────────────────────────
+renderQuestions();
+startWebcam();
+startTimer();
+
+// Periodic noise check simulation
+setInterval(() => {
+  // Simulate random minor events for demo
+  if (Math.random() < 0.05) {
+    addViolationLog('AUDIO_DETECTED', 'MEDIUM', 'Noise detected in environment');
+    document.getElementById('det-audio').textContent = 'NOISE';
+    document.getElementById('det-audio').className = 'detection-value warn';
+    setTimeout(() => {
+      document.getElementById('det-audio').textContent = 'OK';
+      document.getElementById('det-audio').className = 'detection-value ok';
+    }, 3000);
+  }
+}, 10000);
+</script>
+</body>
+</html>
